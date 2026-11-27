@@ -1,0 +1,140 @@
+"""Serveur Flask : recoit les photos de la tablette et renvoie la personne reconnue (modele IA).
+
+Lancement : python3 serveur/serveur_AI.py
+"""
+import os
+import sys
+import csv
+import time
+import shutil
+import threading
+from flask import Flask, request, jsonify, send_from_directory
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(BASE, "..", "ia"))
+from recognition_ia import ServiceIA  # noqa: E402
+
+DOSSIER_PHOTOS = os.path.join(BASE, "photos")
+DOSSIER_RETOURS = os.path.join(BASE, "retours")
+JOURNAL = os.path.join(BASE, "journal.csv")
+os.makedirs(DOSSIER_PHOTOS, exist_ok=True)
+os.makedirs(DOSSIER_RETOURS, exist_ok=True)
+
+app = Flask(__name__)
+service = ServiceIA()
+verrou = threading.Lock()
+predictions = {}
+
+
+def recharger_retours():
+    n = 0
+    for nom in sorted(os.listdir(DOSSIER_RETOURS)):
+        d = os.path.join(DOSSIER_RETOURS, nom)
+        if not os.path.isdir(d):
+            continue
+        for f in sorted(os.listdir(d)):
+            with open(os.path.join(d, f), "rb") as fh:
+                if service.ajouter_empreinte(fh.read(), nom):
+                    n += 1
+    print("Photos de retour rechargees :", n)
+
+
+def sauver_photo(octets):
+    nom = "photo_%d.jpg" % int(time.time() * 1000)
+    with open(os.path.join(DOSSIER_PHOTOS, nom), "wb") as f:
+        f.write(octets)
+    return nom
+
+
+@app.route("/photos", methods=["POST"])
+def recevoir_photo():
+    octets = request.get_data()
+    if not octets:
+        return jsonify({"erreur": "aucune donnee"}), 400
+    return jsonify({"fichier": sauver_photo(octets)})
+
+
+@app.route("/reconnaitre", methods=["POST"])
+def reconnaitre():
+    octets = request.get_data()
+    if not octets:
+        return jsonify({"erreur": "aucune donnee"}), 400
+    fichier = sauver_photo(octets)
+    with verrou:
+        res = service.analyser_image(octets)
+    nom = res["identite"]
+    score = res["comparaisons"][0]["similarite"] if res["comparaisons"] else 0.0
+    predictions[fichier] = nom
+    print("Reconnu :", nom, "score", round(score, 3))
+    return jsonify({"fichier": fichier, "nom": nom,
+                    "score": round(score, 3), "distance": res["distance"]})
+
+
+@app.route("/personnes")
+def personnes():
+    return jsonify(sorted(set(service.noms)))
+
+
+@app.route("/confirmer", methods=["POST"])
+def confirmer():
+    data = request.get_json(silent=True) or {}
+    fichier = os.path.basename(str(data.get("fichier", "")))
+    nom = str(data.get("nom", ""))
+    if nom not in set(service.noms):
+        return jsonify({"erreur": "nom inconnu"}), 400
+    source = os.path.join(DOSSIER_PHOTOS, fichier)
+    if not fichier or not os.path.isfile(source):
+        return jsonify({"erreur": "photo introuvable"}), 404
+    dest = os.path.join(DOSSIER_RETOURS, nom)
+    os.makedirs(dest, exist_ok=True)
+    shutil.copy(source, os.path.join(dest, fichier))
+    predit = predictions.get(fichier, "?")
+    nouveau = not os.path.isfile(JOURNAL)
+    with open(JOURNAL, "a", newline="") as f:
+        w = csv.writer(f)
+        if nouveau:
+            w.writerow(["heure", "fichier", "predit", "reel", "correct"])
+        w.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), fichier, predit, nom,
+                    int(predit == nom)])
+    with open(source, "rb") as f:
+        with verrou:
+            service.ajouter_empreinte(f.read(), nom)
+    return jsonify({"ok": True})
+
+
+@app.route("/stats")
+def stats():
+    total = bons = 0
+    if os.path.isfile(JOURNAL):
+        with open(JOURNAL, newline="") as f:
+            for ligne in csv.DictReader(f):
+                total += 1
+                bons += int(ligne["correct"])
+    taux = round(100.0 * bons / total, 1) if total else None
+    return jsonify({"total": total, "corrects": bons, "taux_pourcent": taux})
+
+
+@app.route("/photos", methods=["GET"])
+def lister():
+    return jsonify(sorted(os.listdir(DOSSIER_PHOTOS)))
+
+
+@app.route("/photos/<nom>")
+def une_photo(nom):
+    return send_from_directory(DOSSIER_PHOTOS, nom)
+
+
+@app.route("/voir")
+def voir():
+    noms = sorted(os.listdir(DOSSIER_PHOTOS), reverse=True)
+    html = "<h2>Photos recues (%d)</h2>" % len(noms)
+    for n in noms:
+        html += ('<div style="display:inline-block;margin:6px;text-align:center">'
+                 '<img src="/photos/%s" width="220"><br>%s<br>%s</div>'
+                 % (n, n, predictions.get(n, "")))
+    return html
+
+
+if __name__ == "__main__":
+    recharger_retours()
+    app.run(host="0.0.0.0", port=5000)

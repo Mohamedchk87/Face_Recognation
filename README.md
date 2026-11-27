@@ -1,0 +1,148 @@
+# Reconnaissance de personnes par tablette Android : ACP vs réseau de neurones
+
+> Projet PROJ942 (Polytech), équipe de 4 étudiants.
+> On prend une photo avec une tablette Android, un serveur Python reconnaît la personne et renvoie son nom à l'écran.
+> Le projet compare **deux méthodes de reconnaissance** sur notre propre dataset : une **ACP** (eigenfaces, méthode classique) et un **réseau de neurones pré-entraîné** (OpenCV YuNet + SFace).
+
+## En bref
+
+| | ACP (eigenfaces) | IA (YuNet + SFace) |
+|---|---|---|
+| Idée | Résumer chaque photo par quelques nombres calculés **sur notre dataset** | Utiliser un réseau **déjà entraîné sur des millions de visages** |
+| Entraînement | Nécessaire (calcul sur nos photos) | Aucun : on calcule juste l'empreinte de chaque photo |
+| Ajouter une personne | Recalculer le modèle | Ajouter son empreinte à la liste |
+| Prétraitement | Niveaux de gris 100x100, recadrage carré | Détection du visage + alignement automatiques |
+| Précision mesurée (voir plus bas) | environ 82 % (86 à 89 % avec recadrage carré) | 97,1 % sur 34 images exploitables |
+| Taille du modèle | quelques Mo | environ 37 Mo (deux fichiers ONNX) |
+
+Les chiffres sont à lire avec les précautions de la section [Résultats](#résultats-et-limites) : les deux méthodes n'ont pas été notées sur exactement les mêmes images. Le script `comparaison/comparer.py` règle ce point.
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+    A[Tablette Android<br/>photo Camera2] -- "POST /reconnaitre<br/>(image JPEG)" --> B[Serveur Flask<br/>PC Ubuntu]
+    B --> C{Modèle}
+    C -->|ACP| D[Projection + plus proche voisin]
+    C -->|IA| E[Empreinte 128 nombres<br/>+ similarité cosinus]
+    D --> F[Nom + score en JSON]
+    E --> F
+    F --> A
+```
+
+1. L'application Android prend la photo (Camera2), l'enregistre dans la galerie et l'envoie en HTTP au serveur.
+2. Le serveur Flask sauvegarde la photo et la passe au module de reconnaissance.
+3. Le module compare la photo aux personnes connues et renvoie du JSON : `{"nom": "...", "score": 0.7}`.
+4. La tablette affiche `Resultat : <nom> (score ...)`.
+
+## Les deux méthodes expliquées simplement
+
+### ACP (analyse en composantes principales, « eigenfaces »)
+- Chaque photo est passée en niveaux de gris, redimensionnée en 100x100 pixels et transformée en une longue liste de 10 000 nombres.
+- L'ACP calcule l'« image moyenne » et les directions qui expliquent le mieux les différences entre visages de notre dataset.
+- Chaque photo devient un petit point dans cet espace réduit. Pour reconnaître une nouvelle photo, on la projette de la même façon et on cherche le **point connu le plus proche**.
+- Point faible : le modèle ne connaît que nos photos. Il est sensible à la lumière, à la pose et à l'appareil photo (c'est pour cela qu'il se trompe plus sur les photos de la tablette).
+
+### IA : YuNet + SFace (OpenCV)
+- **YuNet** trouve le visage dans la photo, **SFace** le transforme en une « empreinte » de 128 nombres.
+- Deux photos de la même personne donnent des empreintes proches (similarité cosinus élevée).
+- On compare l'empreinte de la photo à celles du dataset et on garde la plus proche.
+- Point fort : le réseau a déjà appris à ignorer la lumière et la pose, donc il généralise mieux avec peu de photos.
+
+## Résultats et limites
+
+| Méthode | Évaluation | Résultat |
+|---|---|---|
+| ACP de base | 3 images de test par personne, 30 tirages aléatoires | environ 82 % |
+| ACP + recadrage carré central | idem | environ 86 à 89 % selon les tirages |
+| IA (YuNet + SFace) | une photo laissée de côté, 34 images exploitables | **97,1 %** |
+
+À lire avant de comparer :
+- **Pas les mêmes images.** L'IA a été notée sur les images où un visage est détecté et le fichier lisible (34 sur 50). 16 images ont été ignorées, certains fichiers du dataset étant corrompus sur notre copie.
+- **Une personne est quasi absente** de la mesure IA (1 seule image exploitable) : son score individuel n'a pas de sens.
+- **Dataset petit** (4 à 5 personnes, une dizaine de photos chacune) et photos d'une même personne très semblables : les scores sont probablement optimistes.
+- **Photos de la tablette** : avec l'ACP, la reconnaissance en conditions réelles était mauvaise (plusieurs personnes confondues). L'IA fonctionne de bout en bout, mais sa précision sur les photos de tablette n'a pas encore été mesurée de façon systématique.
+
+Pour une comparaison équitable sur **exactement les mêmes images** :
+
+```bash
+python3 comparaison/comparer.py dataset
+```
+
+Le script évalue l'ACP (de base et avec carré central) et l'IA, affiche un tableau (précision globale, par personne, temps de calcul par photo) et l'enregistre dans `comparaison/resultats.md`.
+
+## Structure du dépôt
+
+```
+.
+├── README.md
+├── requirements.txt
+├── acp/                      Méthode 1 : ACP
+│   ├── pretraitement.py      gris, recadrage, redimensionnement
+│   ├── entrainer.py          entraînement + évaluation (tirages aléatoires)
+│   └── recognition_service.py
+├── ia/                       Méthode 2 : réseau de neurones
+│   ├── reco_ia.py            détection + empreinte d'un visage
+│   ├── recognition_ia.py     comparaison aux empreintes du dataset
+│   ├── evaluer_ia.py         calcule les empreintes + précision
+│   ├── telecharger_modeles.sh
+│   └── modeles/              (fichiers ONNX, non versionnés)
+├── comparaison/
+│   └── comparer.py           ACP vs IA sur les mêmes images
+├── serveur/
+│   └── serveur_AI.py         serveur Flask (modèle IA)
+├── android/                  application Android (Java, Camera2)
+├── dataset/                  vos photos (non versionnées, voir dataset/README.md)
+└── docs/API.md               routes du serveur
+```
+
+## Installation et lancement
+
+Prérequis : Python 3.10 ou plus.
+
+```bash
+pip install -r requirements.txt
+sh ia/telecharger_modeles.sh          # télécharge YuNet et SFace (environ 37 Mo)
+```
+
+Mettre le dataset dans `dataset/<Prenom>/img1.jpg ...` (voir `dataset/README.md`), puis :
+
+```bash
+# 1) Modèle IA : empreintes du dataset + précision
+python3 ia/evaluer_ia.py dataset
+
+# 2) (optionnel) Modèle ACP : entraînement et précision
+python3 acp/entrainer.py dataset --carre
+
+# 3) Comparaison équitable des deux méthodes
+python3 comparaison/comparer.py dataset
+
+# 4) Lancer le serveur
+python3 serveur/serveur_AI.py
+```
+
+Le serveur écoute sur le port 5000. Pour le tester sans tablette :
+
+```bash
+curl -X POST -H "Content-Type: image/jpeg" --data-binary @une_photo.jpg http://localhost:5000/reconnaitre
+```
+
+### Application Android
+Voir [`android/README.md`](android/README.md). Il faut remplacer `ADRESSE_IP_DU_SERVEUR` par l'adresse du PC qui fait tourner le serveur (`hostname -I` sous Linux). La tablette ou le téléphone et le PC doivent être sur le **même réseau Wi-Fi** (un partage de connexion de téléphone convient très bien, certains réseaux d'école bloquent la communication entre appareils).
+
+## Boucle de confirmation (apprentissage en continu)
+
+Le serveur permet de dire « le résultat était correct » ou « c'était en fait X » (`POST /confirmer`). La photo est alors copiée dans `serveur/retours/<Nom>/`, ajoutée immédiatement aux empreintes connues, et inscrite dans `serveur/journal.csv`. La route `/stats` donne le taux de réussite réel. L'écran de confirmation côté Android reste à écrire.
+
+## Dataset et vie privée
+
+Le dataset est composé de photos des membres de l'équipe. **Il n'est pas publié** : `dataset/`, `serveur/photos/` et `serveur/retours/` sont ignorés par Git (voir `.gitignore`). Ne publiez jamais de photos de personnes sans leur accord.
+
+## Pistes d'amélioration
+- Mesurer la précision de l'IA sur des photos prises à la tablette, avec un dataset complet et propre.
+- Seuil de similarité pour répondre « inconnu » quand personne ne ressemble.
+- Écran de confirmation dans l'application Android.
+- Passer le serveur en HTTPS et ajouter une authentification avant tout usage réel : une application de reconnaissance faciale manipule des données biométriques.
+
+## Gestion de projet
+Projet réalisé en équipe avec GitHub (code) et Trello (tableau des tâches), dans le cadre du module PROJ942 de Polytech : traitement d'image, communication tablette-serveur, architecture et gestion de projet.

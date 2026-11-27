@@ -1,0 +1,29 @@
+# Donnees personnelles : ne jamais publier
+dataset/*
+!dataset/README.md
+Smile/
+serveur/photos/
+serveur/retours/
+serveur/journal.csv
+
+# Modeles generes ou telecharges
+ia/modeles/*
+!ia/modeles/.gitkeep
+*.onnx
+*.npz
+*.npy
+acp_model*/
+acp/modele/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Android Studio / Gradle
+.idea/
+.gradle/
+build/
+local.properties
+*.apk
+*.iml
