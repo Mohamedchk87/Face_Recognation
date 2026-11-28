@@ -12,10 +12,11 @@
 | Entraînement | Nécessaire (calcul sur nos photos) | Aucun : on calcule juste l'empreinte de chaque photo |
 | Ajouter une personne | Recalculer le modèle | Ajouter son empreinte à la liste |
 | Prétraitement | Niveaux de gris 100x100, recadrage carré | Détection du visage + alignement automatiques |
-| Précision mesurée (voir plus bas) | environ 82 % (86 à 89 % avec recadrage carré) | 97,1 % sur 34 images exploitables |
+| Précision mesurée (mêmes images, voir plus bas) | **81,8 %** (84,8 % avec recadrage carré) | **100 %** sur 33 photos testées |
+| Temps de calcul par photo (CPU de portable) | environ 54 ms | environ 130 ms (détection du visage incluse) |
 | Taille du modèle | quelques Mo | environ 37 Mo (deux fichiers ONNX) |
 
-Les chiffres sont à lire avec les précautions de la section [Résultats](#résultats-et-limites) : les deux méthodes n'ont pas été notées sur exactement les mêmes images. Le script `comparaison/comparer.py` règle ce point.
+Les deux méthodes sont notées sur **exactement les mêmes images** (script `comparaison/comparer.py`). Le dataset est petit : lire les précautions de la section [Résultats](#résultats-et-limites).
 
 ## Comment ça marche
 
@@ -51,25 +52,32 @@ flowchart LR
 
 ## Résultats et limites
 
-| Méthode | Évaluation | Résultat |
-|---|---|---|
-| ACP de base | 3 images de test par personne, 30 tirages aléatoires | environ 82 % |
-| ACP + recadrage carré central | idem | environ 86 à 89 % selon les tirages |
-| IA (YuNet + SFace) | une photo laissée de côté, 34 images exploitables | **97,1 %** |
+Évaluation « une photo laissée de côté » : pour chaque photo, on retire la photo, on prépare le modèle avec toutes les autres, puis on regarde si la personne reconnue est la bonne. Les deux méthodes sont notées sur les **mêmes 34 images** (33 testées, voir plus bas), avec `comparaison/comparer.py`.
 
-À lire avant de comparer :
-- **Pas les mêmes images.** L'IA a été notée sur les images où un visage est détecté et le fichier lisible (34 sur 50). 16 images ont été ignorées, certains fichiers du dataset étant corrompus sur notre copie.
-- **Une personne est quasi absente** de la mesure IA (1 seule image exploitable) : son score individuel n'a pas de sens.
-- **Dataset petit** (4 à 5 personnes, une dizaine de photos chacune) et photos d'une même personne très semblables : les scores sont probablement optimistes.
-- **Photos de la tablette** : avec l'ACP, la reconnaissance en conditions réelles était mauvaise (plusieurs personnes confondues). L'IA fonctionne de bout en bout, mais sa précision sur les photos de tablette n'a pas encore été mesurée de façon systématique.
+| Méthode | Précision globale | Personne 1 | Personne 2 | Personne 3 | Personne 4 | Temps / photo |
+|---|---|---|---|---|---|---|
+| ACP (de base) | **81,8 %** | 62 % | 100 % | 100 % | 40 % | 54 ms |
+| ACP (carré central) | **84,8 %** | 75 % | 100 % | 100 % | 40 % | 54 ms |
+| IA (YuNet + SFace) | **100 %** | 100 % | 100 % | 100 % | 100 % | 130 ms |
 
-Pour une comparaison équitable sur **exactement les mêmes images** :
+Ce qu'on en retient :
+- Sur ce dataset, l'IA ne fait aucune erreur, alors que l'ACP se trompe surtout sur les deux personnes qui ont le moins de photos (40 % et 62 %).
+- L'ACP est plus rapide (54 ms contre 130 ms par photo sur un CPU de portable, détection du visage comprise pour l'IA), mais les deux sont largement assez rapides pour notre usage.
+- Le recadrage carré central améliore l'ACP de 3 points (84,8 % contre 81,8 %), surtout pour la personne 1 (75 % contre 62 %).
+
+Limites, à garder en tête :
+- **Dataset très petit** : 33 photos testées pour 4 personnes (de 5 à 10 photos chacune). 100 % ne veut pas dire « parfait » : un dataset plus grand donnera sûrement quelques erreurs.
+- **16 photos sur 50 inutilisables** (fichier illisible ou aucun visage détecté). Une cinquième personne n'a qu'une seule photo exploitable : elle sert de personne à reconnaître, mais n'est pas notée.
+- **Photos d'une même personne très semblables** (même séance), ce qui avantage les deux méthodes.
+- **Photos de la tablette** : avec l'ACP, la reconnaissance en conditions réelles était mauvaise (plusieurs personnes confondues). L'IA fonctionne de bout en bout avec la tablette, mais sa précision sur ces photos n'a pas encore été mesurée de façon systématique.
+
+Pour refaire la mesure avec votre propre dataset :
 
 ```bash
 python3 comparaison/comparer.py dataset
 ```
 
-Le script évalue l'ACP (de base et avec carré central) et l'IA, affiche un tableau (précision globale, par personne, temps de calcul par photo) et l'enregistre dans `comparaison/resultats.md`.
+Le script affiche le tableau (précision globale, par personne, temps de calcul) et l'enregistre dans `comparaison/resultats.md`.
 
 ## Structure du dépôt
 
