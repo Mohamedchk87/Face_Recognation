@@ -21,7 +21,9 @@ os.makedirs(DOSSIER_PHOTOS, exist_ok=True)
 os.makedirs(DOSSIER_RETOURS, exist_ok=True)
 
 app = Flask(__name__)
-service = ServiceIA()
+# Seuil "inconnu" optionnel : SEUIL=0.36 python3 serveur/serveur_AI.py
+SEUIL = float(os.environ["SEUIL"]) if os.environ.get("SEUIL") else None
+service = ServiceIA(seuil=SEUIL)
 verrou = threading.Lock()
 predictions = {}
 
@@ -39,8 +41,10 @@ def recharger_retours():
     print("Photos de retour rechargees :", n)
 
 
-def sauver_photo(octets):
-    nom = "photo_%d.jpg" % int(time.time() * 1000)
+def sauver_photo(octets, personne=""):
+    propre = "".join(c for c in personne if c.isalnum())
+    prefixe = "photo_" + (propre + "_" if propre else "")
+    nom = "%s%d.jpg" % (prefixe, int(time.time() * 1000))
     with open(os.path.join(DOSSIER_PHOTOS, nom), "wb") as f:
         f.write(octets)
     return nom
@@ -64,10 +68,10 @@ def reconnaitre():
     octets = request.get_data()
     if not octets:
         return jsonify({"erreur": "aucune donnee"}), 400
-    fichier = sauver_photo(octets)
     with verrou:
         res = service.analyser_image(octets)
     nom = res["identite"]
+    fichier = sauver_photo(octets, nom)
     score = res["comparaisons"][0]["similarite"] if res["comparaisons"] else 0.0
     predictions[fichier] = nom
     print("Reconnu :", nom, "score", round(score, 3))

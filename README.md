@@ -135,6 +135,18 @@ Le serveur écoute sur le port 5000. Pour le tester sans tablette :
 curl -X POST -H "Content-Type: image/jpeg" --data-binary @une_photo.jpg http://localhost:5000/reconnaitre
 ```
 
+### Installer sur un nouveau PC Ubuntu
+
+```bash
+git clone https://github.com/Mohamedchk87/Face_Recognation
+cd Face_Recognation
+sh installer_ubuntu.sh
+```
+
+Le script installe Python, les bibliothèques et télécharge les deux modèles IA. Il reste à **recopier le dataset** (jamais publié) dans `dataset/<Prenom>/`, depuis une clé USB ou l'ancien PC, puis à lancer `python3 ia/evaluer_ia.py dataset` pour recalculer les empreintes.
+
+Options du serveur : `SEUIL=0.36 python3 serveur/serveur_AI.py` active la réponse « inconnu » ; sans `SEUIL`, le serveur répond toujours la personne la plus proche. Les photos reçues sont enregistrées sous `serveur/photos/photo_<Nom>_<horodatage>.jpg`.
+
 ### Application Android
 Voir [`android/README.md`](android/README.md). Il faut remplacer `ADRESSE_IP_DU_SERVEUR` par l'adresse du PC qui fait tourner le serveur (`hostname -I` sous Linux). La tablette ou le téléphone et le PC doivent être sur le **même réseau Wi-Fi** (un partage de connexion de téléphone convient très bien, certains réseaux d'école bloquent la communication entre appareils).
 
