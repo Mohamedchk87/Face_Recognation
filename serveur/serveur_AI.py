@@ -46,6 +46,11 @@ def sauver_photo(octets):
     return nom
 
 
+@app.route("/")
+def accueil():
+    return "Serveur de reconnaissance : OK"
+
+
 @app.route("/photos", methods=["POST"])
 def recevoir_photo():
     octets = request.get_data()

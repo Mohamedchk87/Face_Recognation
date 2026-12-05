@@ -1,4 +1,5 @@
 """Service de reconnaissance IA : compare l'empreinte d'une photo a celles du dataset (similarite cosinus)."""
+import json
 import os
 
 import numpy as np
@@ -8,12 +9,28 @@ from reco_ia import Visages
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 
+def charger_empreintes():
+    """Cherche les empreintes : variable EMPREINTES_PATH, fichier secret (hebergement en ligne),
+    puis ia/modeles/empreintes.json ou empreintes.npz."""
+    candidats = [os.environ.get("EMPREINTES_PATH"),
+                 "/etc/secrets/empreintes.json",
+                 os.path.join(BASE, "modeles", "empreintes.json"),
+                 os.path.join(BASE, "modeles", "empreintes.npz")]
+    for chemin in candidats:
+        if chemin and os.path.isfile(chemin):
+            if chemin.endswith(".json"):
+                with open(chemin, encoding="utf-8") as f:
+                    d = json.load(f)
+                return np.array(d["X"], dtype=np.float64), [str(n) for n in d["noms"]]
+            d = np.load(chemin)
+            return d["X"], [str(n) for n in d["noms"]]
+    raise FileNotFoundError("Fichier d'empreintes introuvable (lancer ia/evaluer_ia.py)")
+
+
 class ServiceIA:
     def __init__(self, dossier_modele=None, seuil=None):
         self.visages = Visages()
-        d = np.load(os.path.join(BASE, "modeles", "empreintes.npz"))
-        self.X = d["X"]
-        self.noms = list(d["noms"])
+        self.X, self.noms = charger_empreintes()
         self.seuil = seuil
 
     def ajouter_empreinte(self, octets, nom):
