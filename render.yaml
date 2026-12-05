@@ -1,0 +1,12 @@
+# Deploiement sur Render (offre gratuite). Le fichier d'empreintes n'est PAS dans le depot :
+# l'ajouter a la main dans Render, onglet Environment > Secret Files, nom : empreintes.json
+services:
+  - type: web
+    name: reconnaissance-visages
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python ia/telecharger_modeles.py
+    startCommand: gunicorn --chdir serveur serveur_AI:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
