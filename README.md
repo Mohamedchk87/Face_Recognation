@@ -148,7 +148,9 @@ Le script installe Python, les bibliothèques et télécharge les deux modèles 
 Options du serveur : `SEUIL=0.36 python3 serveur/serveur_AI.py` active la réponse « inconnu » ; sans `SEUIL`, le serveur répond toujours la personne la plus proche. Les photos reçues sont enregistrées sous `serveur/photos/photo_<Nom>_<horodatage>.jpg`.
 
 ### Application Android
-Voir [`android/README.md`](android/README.md). Il faut remplacer `ADRESSE_IP_DU_SERVEUR` par l'adresse du PC qui fait tourner le serveur (`hostname -I` sous Linux). La tablette ou le téléphone et le PC doivent être sur le **même réseau Wi-Fi** (un partage de connexion de téléphone convient très bien, certains réseaux d'école bloquent la communication entre appareils).
+Le projet Android est complet dans `android/`, et l'APK se fabrique automatiquement sur GitHub (onglet **Actions**, sans installer Android Studio). Voir [`android/README.md`](android/README.md).
+
+L'application vise par défaut le serveur en ligne. Pour un serveur local, remplacer `ADRESSE_SERVEUR` dans `MainActivity.java` par `http://IP_DU_PC:5000/reconnaitre` (sans espace, `hostname -I` sous Linux) : le téléphone et le PC doivent alors être sur le **même réseau Wi-Fi** (un partage de connexion de téléphone convient très bien, certains réseaux d'école bloquent la communication entre appareils).
 
 ## Boucle de confirmation (apprentissage en continu)
 

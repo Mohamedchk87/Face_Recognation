@@ -55,7 +55,7 @@ import java.util.Arrays;
 public class MainActivity extends AppCompatActivity {
 
     private static final int CODE_PERMISSION = 100;
-    private static final String ADRESSE_SERVEUR = "http://ADRESSE_IP_DU_SERVEUR:5000/reconnaitre";
+    private static final String ADRESSE_SERVEUR = "https://reconnaissance-visages.onrender.com/reconnaitre";
     private static final SparseIntArray ORIENTATIONS = new SparseIntArray();
     static {
         ORIENTATIONS.append(Surface.ROTATION_0, 90);
@@ -325,8 +325,8 @@ public class MainActivity extends AppCompatActivity {
             HttpURLConnection connexion = (HttpURLConnection) url.openConnection();
             connexion.setRequestMethod("POST");
             connexion.setDoOutput(true);
-            connexion.setConnectTimeout(5000);
-            connexion.setReadTimeout(15000);
+            connexion.setConnectTimeout(70000);
+            connexion.setReadTimeout(90000);
             connexion.setRequestProperty("Content-Type", "image/jpeg");
             connexion.setFixedLengthStreamingMode(octets.length);
 

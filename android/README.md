@@ -2,17 +2,24 @@
 
 Application Java (Camera2) : aperçu caméra, bouton « Prendre une photo », enregistrement dans la galerie, envoi au serveur (`POST /reconnaitre`) et affichage du nom reconnu.
 
-## Créer le projet dans Android Studio
-1. **New Project > Empty Views Activity**, langage **Java**, package `com.example.myapplication`, minSdk 21.
-2. Remplacer les fichiers du projet par ceux de ce dossier :
-   - `app/src/main/java/com/example/myapplication/MainActivity.java`
-   - `app/src/main/res/layout/activity_main.xml`
-   - `app/src/main/AndroidManifest.xml` (permissions caméra et Internet, `usesCleartextTraffic`)
-3. Dans `MainActivity.java`, remplacer `ADRESSE_IP_DU_SERVEUR` par l'adresse du PC serveur, **sans espace** :
-   `"http://192.168.1.20:5000/reconnaitre"` (exemple).
-4. Brancher l'appareil (débogage USB activé) et cliquer sur **Run**, ou générer l'APK : **Build > Build APK(s)**.
+## Récupérer l'APK sans installer Android Studio
+Le dépôt contient un projet Android complet et une fabrication automatique (GitHub Actions) :
+
+1. Sur GitHub, onglet **Actions**, ouvrir la dernière exécution « Fabriquer l'APK Android ».
+2. En bas de la page, dans **Artifacts**, télécharger `app-debug-apk` (un zip contenant `app-debug.apk`).
+3. Copier `app-debug.apk` sur le téléphone et l'installer (autoriser l'installation d'applications inconnues).
+
+Pour relancer une fabrication : onglet Actions, **Fabriquer l'APK Android**, bouton **Run workflow**.
+Chaque fabrication signe l'APK avec une clé de test différente : désinstaller l'ancienne version avant d'installer la nouvelle.
+
+## Adresse du serveur
+Dans `app/src/main/java/com/example/myapplication/MainActivity.java`, la constante `ADRESSE_SERVEUR` vise le serveur en ligne.
+Pour un serveur local (PC sur le même Wi-Fi), la remplacer par `"http://IP_DU_PC:5000/reconnaitre"` (sans espace) et pousser le changement : l'APK est refabriqué.
+Les délais d'attente sont longs (70 et 90 secondes) car un serveur gratuit en ligne peut mettre une minute à se réveiller.
+
+## Avec Android Studio (facultatif)
+Ouvrir le dossier `android/` dans Android Studio (**Open**), puis **Run** ou **Build > Build APK(s)**.
 
 ## Remarques
-- L'appareil et le PC serveur doivent être sur le même réseau Wi-Fi.
-- `usesCleartextTraffic="true"` autorise le HTTP non chiffré : acceptable pour un test en réseau local, à remplacer par HTTPS pour un vrai usage.
+- `usesCleartextTraffic="true"` autorise aussi le HTTP non chiffré (serveur local) : à retirer pour un vrai usage.
 - Au premier lancement, accepter la permission caméra.
