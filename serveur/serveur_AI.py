@@ -8,7 +8,7 @@ import csv
 import time
 import shutil
 import threading
-from flask import Flask, request, jsonify, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory, abort
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(BASE, "..", "ia"))
@@ -26,6 +26,17 @@ SEUIL = float(os.environ["SEUIL"]) if os.environ.get("SEUIL") else None
 service = ServiceIA(seuil=SEUIL)
 verrou = threading.Lock()
 predictions = {}
+
+# Mode "serveur public" (hebergement en ligne) : SERVEUR_PUBLIC=1
+# Seules les routes / et /reconnaitre existent. Les photos recues ne sont PAS enregistrees
+# et aucune page ne permet de les voir (/voir, /photos, /stats, /confirmer sont desactivees).
+PUBLIC = os.environ.get("SERVEUR_PUBLIC") == "1"
+
+
+@app.before_request
+def mode_public():
+    if PUBLIC and request.path not in ("/", "/reconnaitre"):
+        abort(404)
 
 
 def recharger_retours():
@@ -45,6 +56,8 @@ def sauver_photo(octets, personne=""):
     propre = "".join(c for c in personne if c.isalnum())
     prefixe = "photo_" + (propre + "_" if propre else "")
     nom = "%s%d.jpg" % (prefixe, int(time.time() * 1000))
+    if PUBLIC:
+        return nom  # rien n'est ecrit sur le disque en mode public
     with open(os.path.join(DOSSIER_PHOTOS, nom), "wb") as f:
         f.write(octets)
     return nom
