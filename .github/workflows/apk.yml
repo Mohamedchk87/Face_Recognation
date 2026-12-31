@@ -6,6 +6,11 @@ on:
       - 'android/**'
       - '.github/workflows/apk.yml'
   workflow_dispatch:
+    inputs:
+      adresse:
+        description: "Adresse d'un serveur local, ex. http://10.248.0.163:5000/reconnaitre (vide = serveur en ligne)"
+        required: false
+        default: ''
 
 jobs:
   apk:
@@ -22,10 +27,18 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Choisir l'adresse du serveur
+        if: ${{ github.event.inputs.adresse != '' }}
+        env:
+          ADRESSE: ${{ github.event.inputs.adresse }}
+        run: |
+          sed -i "s#\\(ADRESSE_SERVEUR *= *\\)\"[^\"]*\"#\\1\"$ADRESSE\"#" android/app/src/main/java/com/example/myapplication/MainActivity.java
+          grep -n "ADRESSE_SERVEUR *=" android/app/src/main/java/com/example/myapplication/MainActivity.java
+
       - name: Fabriquer l'APK de test
         run: gradle -p android assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
+          name: ${{ github.event.inputs.adresse != '' && 'app-debug-apk-local' || 'app-debug-apk' }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
