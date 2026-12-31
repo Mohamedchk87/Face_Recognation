@@ -12,12 +12,18 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0"
+        // Clé secrète fournie par GitHub au moment de la fabrication (jamais écrite dans le dépôt)
+        buildConfigField "String", "CLE_API", "\"${System.getenv('CLE_API') ?: ''}\""
     }
 
     buildTypes {
         release {
             minifyEnabled false
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {
