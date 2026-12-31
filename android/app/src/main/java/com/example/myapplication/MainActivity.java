@@ -328,7 +328,6 @@ public class MainActivity extends AppCompatActivity {
             connexion.setConnectTimeout(70000);
             connexion.setReadTimeout(90000);
             connexion.setRequestProperty("Content-Type", "image/jpeg");
-            connexion.setRequestProperty("X-Cle", BuildConfig.CLE_API);
             connexion.setFixedLengthStreamingMode(octets.length);
 
             OutputStream sortie = connexion.getOutputStream();

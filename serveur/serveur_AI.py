@@ -37,10 +37,6 @@ PUBLIC = os.environ.get("SERVEUR_PUBLIC") == "1"
 def mode_public():
     if PUBLIC and request.path not in ("/", "/reconnaitre"):
         abort(404)
-    # Clé secrète facultative : si CLE_API est définie, /reconnaitre l'exige
-    cle = os.environ.get("CLE_API", "")
-    if cle and request.path == "/reconnaitre" and request.headers.get("X-Cle", "") != cle:
-        abort(403)
 
 
 def recharger_retours():

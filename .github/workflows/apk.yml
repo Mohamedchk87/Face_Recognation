@@ -23,8 +23,6 @@ jobs:
           gradle-version: '8.9'
 
       - name: Fabriquer l'APK de test
-        env:
-          CLE_API: ${{ secrets.CLE_API }}
         run: gradle -p android assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
